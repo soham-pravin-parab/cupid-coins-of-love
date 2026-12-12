@@ -1,4 +1,5 @@
 
+local cupid = require("cupid")
 local WIDTH ,HEIGHT = 800,600
 local player = {x=384,y=284,w=32,h=32,speed=200}
 -- list of wall boxes
@@ -16,28 +17,69 @@ local walls = {
   {x = 200, y = 240, w = 40, h = 120},
   {x = 560, y = 240, w = 40, h = 120},
 }
+local coin
+local score = 0
+
 local images = {}
+local font
 -- scale and draw images to fit inside a box
 local function drawSprite(image,box)
   local scaleX = box.w/image:getWidth()
   local scaleY = box.h/image:getHeight()
   love.graphics.draw(image,box.x,box.y,0,scaleX,scaleY)
 end
+-- find a random open spot that doesn't overlap any walls
+local function freeSpot(w,h)
+    while true do
+      local box = {
+        x = love.math.random(0,WIDTH-w),
+        y = love.math.random(0,HEIGHT-h),
+         w= w,
+        h = h,
+      }
+      local free = true
+     for _, wall in ipairs(walls) do
+   if cupid.overlaps(box,wall) then
+          free = false
+      end
+      end
+      if free then
+        return box
+      end
+    end
+  end
+
+-- spawn a new coin away from the player
+local function placeCoin()
+  repeat
+    coin = freeSpot (32,32)
+  until not cupid.overlaps(coin,player)
+end
+
 function love.load()
   -- keep pixel art sharp while scaling up
   love.graphics.setDefaultFilter("nearest","nearest")
+  font = love.graphics.newFont(20)
+
 images.player= love.graphics.newImage("sprites/player.png")
+images.coin = love.graphics.newImage("sprites/coin.png")
+
+  placeCoin()
 end
 function love.update(dt)
-  -- Runs every frame. dt is the time since the last frame, in seconds.
-local dx,dy = 0,0
-  if love.keyboard.isDown("left") then dx =  - player.speed * dt end
-  if love.keyboard.isDown("right") then dx =  player.speed * dt end
-  if love.keyboard.isDown("up") then dy =  - player.speed * dt end
-  if love.keyboard.isDown("down") then dy = player.speed * dt end
- player.x = player.x +dx
-  player.y = player.y + dy
+  -- update cupid input state first each frame
+  cupid.update(dt)
+  -- update -1,0,1 for arrows,wasd and gamepads
+local dx = cupid.input.axis("right","left")*player.speed*dt
+local dy = cupid.input.axis("up","down")*player.speed*dt
+ cupid.move(player,dx,dy,walls)
+
+   if cupid.overlaps(player,coin) then
+    score = score +10
+    placeCoin()
+  end
 end
+
 
 function love.draw()
   -- clear gives background colour
@@ -49,5 +91,9 @@ function love.draw()
   end
   -- sprite
   love.graphics.setColor(1,1,1)
+  drawSprite(images.coin,coin)
   drawSprite(images.player,player)
+  -- draw the score on the top wall
+love.graphics.setFont(font)
+love.graphics.print("love points : " .. score , 48 , 9)
 end
